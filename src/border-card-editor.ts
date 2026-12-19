@@ -1,131 +1,81 @@
 import {
-  EFFECT_LABELS,
+  PROGRESS_BINDABLE,
+  PROGRESS_DEFAULTS,
+  SOURCE_BINDABLE,
+  SOURCE_DEFAULTS,
+  SOURCE_ITEMS,
+  SOURCE_KEYS,
+  bindEntities,
+  effectFormData,
+  effectFromForm,
+  effectSchema,
+  fromChoose,
   loadConditionsEditor,
   progressFormData,
   progressFromForm,
   progressSchema,
+  sourceSchema,
+  toChoose,
+  type Choices,
   type EditorCard,
+  type HassLike,
+  type ProgressGiven,
+  type SchemaItem,
 } from "@gizmogoody/progress-border";
 import { mdiCodeBraces, mdiListBoxOutline, mdiSwapHorizontal } from "@mdi/js";
 import { LitElement, css, html, nothing } from "lit";
 import { property, query, state } from "lit/decorators.js";
-import {
-  BORDER_COLOR,
-  DEFAULT_BORDER,
-  DEFAULT_RANGE,
-  EDITOR_TYPE,
-  PROGRESS_ITEMS,
-  SOURCE_KEYS,
-} from "./const";
+import { BORDER_COLOR, DEFAULT_BORDER, EDITOR_TYPE } from "./const";
 import type { BorderCardConfig, HomeAssistant, LovelaceCardConfig, ProgressConfig } from "./types";
-import { bindEntities, fromPickers, toPickers, type SchemaItem } from "./entity-fields";
 import { barDefaults, borderOf, minimalConfigProgress } from "./utils";
 
 type FormData = Record<string, unknown>;
-/** The progress options as the bar's editor functions take them; numbers there may also be entity IDs. */
-type BarGiven = Parameters<typeof progressSchema>[0];
 
 interface CardElementEditor extends HTMLElement {
   toggleMode(): void;
 }
 
-/** Fields that take a value or an entity, by their path in each form's data. */
-const BORDER_BINDABLE = ["color", "thickness"];
-const PROGRESS_BINDABLE = [
-  "min_value",
-  "max_value",
-  "thickness",
-  "starts_at",
-  "ends_at",
-  "start",
-  "end",
-  "color",
-  "track_color",
-  "color_1",
-  "color_2",
-  "color_3",
-  "text.color",
-];
+/** The border's fields that take a value or an entity. */
+const BORDER_BINDABLE = ["color", "thickness", "rhythm_speed", "travel_speed"];
+/** The progress fields that take a value or an entity: the source's, then the bar's. */
+const PROGRESS_FIELDS_BINDABLE = [...SOURCE_BINDABLE, ...PROGRESS_BINDABLE];
 
-/** Help for a menu: what the menu is for, then what the option chosen does (as the progress bar's fields do). */
-const choiceHelp = (lead: string, chosen: string | undefined, help: Record<string, string>): string =>
-  [lead, chosen !== undefined ? help[chosen] : undefined].filter(Boolean).join(" ");
-
-const BORDER_EFFECT_HELP: Record<string, string> = {
-  none: "None: the border stays still.",
-  glow: "Glow: the border glows in its color.",
-  pulse: "Pulse: the border's glow grows and fades.",
-  breathe: "Breathe: the border fades out and back in.",
-  flicker: "Flicker: the border flickers now and then.",
-  shimmer: "Shimmer: a shine runs around the border.",
-  comet: "Comet: a bright head with a tail runs around the border.",
-  chase: "Chase: dashes run around the border.",
-  rainbow: "Rainbow: the border's color cycles through the rainbow.",
-};
-
-function borderSchema(effect: string): SchemaItem[] {
+/** The border's fields: its color and thickness, then its effects, which the progress bar uses too. */
+function borderSchema(border: FormData, hass: HassLike, data: FormData): SchemaItem[] {
   return bindEntities(
     [
       {
-        name: "color",
-        label: "Border color",
-        helper: "The border's color. The progress bar is this color too, unless the bar sets its own color.",
-        selector: { ui_color: {} },
+        type: "grid",
+        name: "",
+        schema: [
+          {
+            name: "color",
+            label: "Border color",
+            helper: "The border's color. The progress bar is this color too, unless the bar sets its own.",
+            selector: { ui_color: {} },
+          },
+          {
+            name: "thickness",
+            label: "Thickness",
+            helper:
+              "The border's width; 0 hides the border. The progress bar is this thick too, unless the bar sets its own.",
+            selector: { number: { min: 0, max: 50, step: 1, mode: "box", unit_of_measurement: "px" } },
+          },
+        ],
       },
-      {
-        name: "thickness",
-        label: "Thickness",
-        helper:
-          "The border's width; 0 hides the border. The progress bar is this thick too, unless the bar sets its own thickness.",
-        selector: { number: { min: 0, max: 50, step: 1, mode: "box", unit_of_measurement: "px" } },
-      },
-      {
-        name: "effect",
-        label: "Effect",
-        helper: choiceHelp(
-          "The border's effect, also the progress bar's unless the bar sets its own.",
-          effect,
-          BORDER_EFFECT_HELP,
-        ),
-        selector: {
-          select: { mode: "dropdown", options: EFFECT_LABELS.map(([value, label]) => ({ value, label })) },
-        },
-      },
+      effectSchema(
+        border,
+        "border",
+        "Effects for the border, and for the progress bar when it is on.",
+      ) as SchemaItem,
     ],
     BORDER_BINDABLE,
+    hass,
+    data,
   );
 }
 
-/** Border Card's own progress fields, before the progress bar's: where the value comes from. */
-const SOURCE_SCHEMA: SchemaItem[] = [
-  {
-    name: "entity",
-    label: "Entity",
-    helper: "The entity whose state, or the attribute below, sets the progress.",
-    selector: { entity: {} },
-  },
-  {
-    name: "attribute",
-    label: "Attribute",
-    helper: "The entity's attribute to use instead of its state. Leave the attribute empty to use the state.",
-    selector: { attribute: {} },
-    context: { filter_entity: "entity" },
-  },
-  {
-    name: "min_value",
-    label: "Minimum value",
-    helper: "The value shown as an empty bar.",
-    selector: { number: { step: "any", mode: "box" } },
-  },
-  {
-    name: "max_value",
-    label: "Maximum value",
-    helper: "The value shown as a full bar.",
-    selector: { number: { step: "any", mode: "box" } },
-  },
-];
-
-/** What Border Card adds to the progress bar's fields: its defaults, the border color, and its text items. */
+/** What Border Card adds to the progress bar's fields: its defaults, the border color, its text items, and no effects (the border's apply). */
 function editorCard(config: BorderCardConfig, hass?: HomeAssistant): EditorCard {
   return {
     defaults: barDefaults(borderOf(config), hass),
@@ -134,7 +84,8 @@ function editorCard(config: BorderCardConfig, hass?: HomeAssistant): EditorCard 
       extra_options: [{ value: BORDER_COLOR, label: "Border color", icon: "mdi:border-all" }],
       help: { [BORDER_COLOR]: "Border color: the bar is the border's color." },
     },
-    items: PROGRESS_ITEMS,
+    items: SOURCE_ITEMS,
+    effects: false,
   };
 }
 
@@ -150,20 +101,27 @@ const progressOf = (config: BorderCardConfig): ProgressConfig =>
   config.progress && typeof config.progress === "object" ? config.progress : {};
 
 /** The border form's data: the defaults shown (but the color: HA's color picker lists theme colors only). */
-function borderFormData(config: BorderCardConfig): FormData {
-  const border = { ...config.border };
-  return toPickers(
-    { ...border, thickness: border.thickness ?? DEFAULT_BORDER.thickness, effect: border.effect ?? "none" },
-    BORDER_BINDABLE,
-  );
+function borderFormData(config: BorderCardConfig, choices: Choices): FormData {
+  const border: FormData = { ...config.border };
+  const data: FormData = {
+    ...border,
+    thickness: border.thickness ?? DEFAULT_BORDER.thickness,
+    ...effectFormData(border),
+  };
+  delete data.effect;
+  return toChoose(data, BORDER_BINDABLE, choices);
 }
 
 /** The border options to save: the defaults left out. */
-function borderFromForm(data: FormData): FormData | undefined {
-  const border = fromPickers(structuredClone(data), BORDER_BINDABLE);
+function borderFromForm(data: FormData, choices: Choices): FormData | undefined {
+  const border: FormData = effectFromForm(fromChoose(structuredClone(data), BORDER_BINDABLE, choices));
+  const defaults: FormData = {
+    thickness: DEFAULT_BORDER.thickness,
+    rhythm_speed: PROGRESS_DEFAULTS.rhythm_speed,
+    travel_speed: PROGRESS_DEFAULTS.travel_speed,
+  };
   for (const [key, value] of Object.entries(border)) {
-    const fallback = key === "effect" ? "none" : DEFAULT_BORDER[key as keyof typeof DEFAULT_BORDER];
-    if (value === undefined || value === "" || value === fallback) delete border[key];
+    if (value === undefined || value === "" || value === defaults[key]) delete border[key];
   }
   return Object.keys(border).length ? border : undefined;
 }
@@ -195,6 +153,11 @@ export class BorderCardEditor extends LitElement {
   @state() private _guiModeAvailable = true;
 
   @state() private _picking = false;
+
+  /** The choice (Value or Entity) each value-or-entity field shows, kept while an entity is not picked yet. */
+  private _borderChoices: Choices = {};
+
+  private _progressChoices: Choices = {};
 
   /** Home Assistant's conditions editor, for the bar's visibility, once it is loaded. */
   @state() private _conditionsReady = false;
@@ -258,25 +221,28 @@ export class BorderCardEditor extends LitElement {
   protected render() {
     if (!this.hass || !this._config) return nothing;
     const c = this._config;
-    const border = borderFormData(c);
+    const border = borderFormData(c, this._borderChoices);
     const given = progressOf(c);
-    const barGiven = given as BarGiven;
+    const barGiven = given as ProgressGiven;
     const card = editorCard(c, this.hass);
-    const progressFields = memo(
-      bindEntities(
-        [...SOURCE_SCHEMA, ...(progressSchema(barGiven, card) as unknown as SchemaItem[])],
-        PROGRESS_BINDABLE,
-      ),
-    );
-    const progressData = toPickers(
+    const progressData = toChoose(
       {
         ...progressFormData(barGiven, card),
         entity: given.entity,
         attribute: given.attribute,
-        min_value: given.min_value ?? DEFAULT_RANGE.min_value,
-        max_value: given.max_value ?? DEFAULT_RANGE.max_value,
+        min_value: given.min_value ?? SOURCE_DEFAULTS.min_value,
+        max_value: given.max_value ?? SOURCE_DEFAULTS.max_value,
       },
-      PROGRESS_BINDABLE,
+      PROGRESS_FIELDS_BINDABLE,
+      this._progressChoices,
+    );
+    const progressFields = memo(
+      bindEntities(
+        [...sourceSchema(this.hass, given), ...(progressSchema(barGiven, card) as unknown as SchemaItem[])],
+        PROGRESS_FIELDS_BINDABLE,
+        this.hass,
+        progressData,
+      ),
     );
     const picking = this._picking || !c.card;
 
@@ -288,7 +254,7 @@ export class BorderCardEditor extends LitElement {
             id="border"
             .hass=${this.hass}
             .data=${border}
-            .schema=${memo(borderSchema(String(border.effect)))}
+            .schema=${memo(borderSchema(c.border ?? {}, this.hass, border))}
             .computeLabel=${label}
             .computeHelper=${helper}
             @value-changed=${this._borderChanged}
@@ -371,7 +337,7 @@ export class BorderCardEditor extends LitElement {
   private _borderChanged(ev: CustomEvent<{ value: FormData }>): void {
     ev.stopPropagation();
     const config = { ...this._config! };
-    const border = borderFromForm(ev.detail.value);
+    const border = borderFromForm(ev.detail.value, this._borderChoices);
     if (border) config.border = border;
     else delete config.border;
     this._fireConfig(config);
@@ -379,11 +345,15 @@ export class BorderCardEditor extends LitElement {
 
   private _progressChanged(ev: CustomEvent<{ value: FormData }>): void {
     ev.stopPropagation();
-    const data = fromPickers(structuredClone(ev.detail.value), PROGRESS_BINDABLE);
+    const data = fromChoose(
+      structuredClone(ev.detail.value),
+      PROGRESS_FIELDS_BINDABLE,
+      this._progressChoices,
+    );
     const source = Object.fromEntries(SOURCE_KEYS.map((key) => [key, data[key]]));
     for (const key of SOURCE_KEYS) delete data[key];
     const given = progressOf(this._config!);
-    this._setProgress({ ...(progressFromForm(data, given as BarGiven) as ProgressConfig), ...source });
+    this._setProgress({ ...(progressFromForm(data, given as ProgressGiven) as ProgressConfig), ...source });
   }
 
   private _visibilityChanged(ev: CustomEvent<{ value: unknown[] }>): void {

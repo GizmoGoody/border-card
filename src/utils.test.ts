@@ -1,18 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { BorderCardConfig, HassEntity, HomeAssistant } from "./types";
-import {
-  barOptions,
-  checkConfig,
-  computePercent,
-  isEntityId,
-  minimalConfigProgress,
-  progressItems,
-  progressPercent,
-  readEntities,
-  referencedEntities,
-  resolveColor,
-  resolveNumber,
-} from "./utils";
+import { barOptions, borderDraw, checkConfig, minimalConfigProgress, referencedEntities } from "./utils";
 
 // Node has no CSS.supports; this stand-in accepts the color forms the tests use.
 beforeAll(() => {
@@ -35,78 +23,22 @@ const card = { type: "tile", entity: "light.x" };
 const config = (extra: Partial<BorderCardConfig> = {}): BorderCardConfig =>
   ({ type: "custom:border-card", card, ...extra }) as BorderCardConfig;
 
-describe("isEntityId", () => {
-  it("accepts entity IDs and rejects colors and numbers", () => {
-    expect(isEntityId("input_number.border")).toBe(true);
-    expect(isEntityId("red")).toBe(false);
-    expect(isEntityId("#ff9800")).toBe(false);
-    expect(isEntityId(4)).toBe(false);
-  });
-});
-
-describe("resolveColor", () => {
-  it("reads a color from an entity's state", () => {
-    expect(resolveColor("input_text.c", hass({ "input_text.c": "#00ff00" }))).toBe("#00ff00");
-    expect(resolveColor("input_text.c", hass({ "input_text.c": "primary" }))).toBe("var(--primary-color)");
-  });
-
-  it("returns undefined for a missing entity or a state that is not a color", () => {
-    expect(resolveColor("input_text.missing", hass({}))).toBeUndefined();
-    expect(resolveColor("input_text.c", hass({ "input_text.c": "unknown" }))).toBeUndefined();
-  });
-});
-
-describe("resolveNumber", () => {
-  it("uses fixed numbers, reads entities, and falls back", () => {
-    expect(resolveNumber(4, undefined, 0)).toBe(4);
-    expect(resolveNumber("input_number.t", hass({ "input_number.t": "5.0" }), 0)).toBe(5);
-    expect(resolveNumber("input_number.t", hass({ "input_number.t": "unavailable" }), 4)).toBe(4);
-  });
-});
-
-describe("computePercent", () => {
-  it("scales the value into the range and clamps it", () => {
-    expect(computePercent("65", 0, 130)).toBe(50);
-    expect(computePercent(200, 0, 130)).toBe(100);
-    expect(computePercent(-5, 0, 100)).toBe(0);
-  });
-
-  it("is unknown for values that are not numbers or an empty range", () => {
-    expect(computePercent("unknown", 0, 100)).toBeUndefined();
-    expect(computePercent(5, 10, 10)).toBeUndefined();
-  });
-});
-
-describe("progressPercent", () => {
-  it("reads the entity's state, or its attribute, within min and max from entities", () => {
-    const h = hass({ "sensor.p": "61", "input_number.max": "122" }, { level: 25 });
-    expect(progressPercent({ entity: "sensor.p", max_value: "input_number.max" }, h)).toBe(50);
-    expect(progressPercent({ entity: "sensor.p", attribute: "level" }, h)).toBe(25);
-  });
-
-  it("is unknown without the entity", () => {
-    expect(progressPercent({ entity: "sensor.missing" }, hass({}))).toBeUndefined();
-    expect(progressPercent({}, hass({}))).toBeUndefined();
-  });
-});
-
-describe("progressItems", () => {
-  it("formats the state and the attribute as Home Assistant shows them", () => {
-    const h = hass({ "sensor.p": "61" }, { level: 25 });
-    expect(progressItems({ entity: "sensor.p", attribute: "level" }, h)).toEqual({
-      state: "61 formatted",
-      attribute: "25 formatted",
-    });
-  });
-
-  it("leaves the attribute empty when none is set", () => {
-    expect(progressItems({ entity: "sensor.p" }, hass({ "sensor.p": "61" })).attribute).toBe("");
-  });
-});
-
 describe("checkConfig", () => {
   it("requires the wrapped card", () => {
     expect(() => checkConfig({ type: "custom:border-card" } as BorderCardConfig)).toThrow(/card is required/);
+  });
+
+  it("names the replacement of an old effect, also the border's", () => {
+    expect(() => checkConfig(config({ border: { effect: "glow" as never } }))).toThrow(
+      "border.effect: glow is renamed halo",
+    );
+    expect(() => checkConfig(config({ border: { effect: ["breathe", "flicker"] } }))).toThrow(/use only one/);
+  });
+
+  it("names the border's options when the progress sets them", () => {
+    expect(() => checkConfig(config({ progress: { effect: "comet" } as never }))).toThrow(
+      "progress.effect is the border's: use border.effect, which the bar uses too",
+    );
   });
 
   it("accepts entity IDs in numbers and Border Card's text items", () => {
@@ -123,39 +55,40 @@ describe("checkConfig", () => {
   });
 });
 
-describe("readEntities", () => {
-  it("reads numbers and colors from entities, and leaves out numbers that are not known", () => {
-    const h = hass({ "input_number.t": "8", "input_text.c": "red", "input_number.bad": "unknown" });
-    const out = readEntities(
-      {
-        thickness: "input_number.t",
-        starts_at: "input_number.bad",
-        track_color: "input_text.c",
-        text: { color: "input_text.c" },
-        thresholds: [{ below: 50, color: "input_text.c" }, { color: "green" }],
-      },
-      h,
+describe("barOptions", () => {
+  it("takes the border's thickness, effects and speeds", () => {
+    const options = barOptions(
+      config({
+        border: { thickness: 6, effect: ["halo", "comet"], travel_speed: 150 },
+        progress: { enabled: true },
+      }),
     );
-    expect(out.thickness).toBe(8);
-    expect("starts_at" in out).toBe(false);
-    expect(out.track_color).toBe("red");
-    expect(out.text?.color).toBe("red");
-    expect(out.thresholds).toEqual([{ below: 50, color: "red" }, { color: "green" }]);
+    expect(options.thickness).toBe(6);
+    expect(options.effect).toEqual(["halo", "comet"]);
+    expect(options.travel_speed).toBe(150);
+    expect(options.rhythm_speed).toBe(100);
+    expect(options.color).toBe("border");
+    expect(options.text.enabled).toBe(false);
+  });
+
+  it("reads the speeds from entities", () => {
+    const h = hass({ "input_number.s": "200" });
+    expect(barOptions(config({ border: { rhythm_speed: "input_number.s" } }), h).rhythm_speed).toBe(200);
   });
 });
 
-describe("barOptions", () => {
-  it("takes the border's thickness and effect unless the bar sets its own", () => {
-    const options = barOptions(
-      config({ border: { thickness: 6, effect: "glow" }, progress: { enabled: true } }),
-    );
-    expect(options.thickness).toBe(6);
-    expect(options.effect).toBe("glow");
-    expect(options.color).toBe("border");
-    expect(options.text.enabled).toBe(false);
-    expect(barOptions(config({ border: { effect: "glow" }, progress: { effect: "comet" } })).effect).toBe(
-      "comet",
-    );
+describe("borderDraw", () => {
+  it("draws the plain border as a full bar with the border's effects", () => {
+    const draw = borderDraw({ color: "red", thickness: 5, effect: "marquee" }, "red");
+    expect(draw.percent).toBe(100);
+    expect(draw.options).toMatchObject({
+      enabled: true,
+      path: "full",
+      thickness: 5,
+      effect: ["marquee"],
+      track: "none",
+    });
+    expect(draw.options.text.enabled).toBe(false);
   });
 });
 
@@ -163,7 +96,7 @@ describe("referencedEntities", () => {
   it("lists every entity the card reads", () => {
     const ids = referencedEntities(
       config({
-        border: { color: "input_text.c" },
+        border: { color: "input_text.c", travel_speed: "input_number.s" },
         progress: {
           enabled: true,
           entity: "sensor.p",
@@ -172,13 +105,19 @@ describe("referencedEntities", () => {
         },
       }),
     );
-    expect(ids.sort()).toEqual(["input_number.e", "input_text.c", "input_text.t", "sensor.p"]);
+    expect(ids.sort()).toEqual([
+      "input_number.e",
+      "input_number.s",
+      "input_text.c",
+      "input_text.t",
+      "sensor.p",
+    ]);
   });
 });
 
 describe("minimalConfigProgress", () => {
   it("leaves out Border Card's defaults and the bar's defaults", () => {
-    const c = config({ border: { effect: "glow" } });
+    const c = config({ border: { effect: "halo" } });
     expect(
       minimalConfigProgress(
         {
@@ -187,7 +126,6 @@ describe("minimalConfigProgress", () => {
           min_value: 0,
           max_value: 100,
           attribute: "",
-          effect: "glow",
           path: "full",
         },
         c,

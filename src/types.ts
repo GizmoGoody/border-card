@@ -1,4 +1,10 @@
-import type { Effect, ProgressOptions, ProgressText, Threshold } from "@gizmogoody/progress-border";
+import type {
+  Effect,
+  ProgressOptions,
+  ProgressText,
+  SourceOptions,
+  Threshold,
+} from "@gizmogoody/progress-border";
 
 export interface HassEntity {
   entity_id: string;
@@ -37,7 +43,11 @@ export type ColorValue = string;
 export interface BorderOptions {
   color: ColorValue;
   thickness: NumberValue;
-  effect?: Effect;
+  /** The effects of the border, and of the progress bar while it shows: one, or a list. */
+  effect?: Effect | Effect[];
+  /** How fast the rhythm and the travel run, in % of their normal speed. */
+  rhythm_speed?: NumberValue;
+  travel_speed?: NumberValue;
 }
 
 /** The bar's options with numbers that may be entity IDs. */
@@ -45,18 +55,16 @@ type Bindable<T> = { [K in keyof T]?: T[K] extends number ? NumberValue : T[K] }
 
 /**
  * The progress options as written by the user: the shared progress bar's options
- * (see @gizmogoody/progress-border), plus where the value comes from.
+ * (see @gizmogoody/progress-border) and where the value comes from. The bar's
+ * effects are the border's.
  */
-export type ProgressConfig = Bindable<Omit<ProgressOptions, "text" | "thresholds">> & {
-  text?: Partial<ProgressText>;
-  thresholds?: Threshold[];
-  /** The entity whose state, or attribute, sets the progress. */
-  entity?: string;
-  attribute?: string;
-  /** The values shown as an empty bar and as a full bar. */
-  min_value?: NumberValue;
-  max_value?: NumberValue;
-};
+export type ProgressConfig = Bindable<
+  Omit<ProgressOptions, "text" | "thresholds" | "effect" | "rhythm_speed" | "travel_speed">
+> &
+  SourceOptions & {
+    text?: Partial<ProgressText>;
+    thresholds?: Threshold[];
+  };
 
 /** The configuration as written by the user (every option is optional except the wrapped card). */
 export interface BorderCardConfig extends LovelaceCardConfig {
