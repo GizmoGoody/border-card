@@ -164,17 +164,6 @@ card:
   entity: sensor.washer_status
 ```
 
-## Breaking changes in 2.0.0
-
-- `progress.text.position` is removed. The text now follows the tip of the bar.
-- `progress.text.template` is replaced by `progress.text.content`, a list of `value`, `state`, and `attribute`. The `{state}` and `{attribute_name}` placeholders are gone; `attribute` shows the attribute set in `progress.attribute`.
-- The text is off by default (it was on). Set `progress.text.enabled: true` to show it.
-- The text is `outlined` by default (it was plain text). Set `progress.text.style: plain` for the old look.
-- The text is the bar's color by default (it was the theme's text color). Set `progress.text.color` to a color for the old look, such as `var(--primary-text-color)`.
-- While the value is not known, the bar breathes along its whole range (it showed an empty bar).
-
-The card shows an error that names the replacement when a config still uses a removed option.
-
 ## Development
 
 ```sh
