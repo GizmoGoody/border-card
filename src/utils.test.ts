@@ -109,15 +109,6 @@ describe("checkConfig", () => {
     expect(() => checkConfig({ type: "custom:border-card" } as BorderCardConfig)).toThrow(/card is required/);
   });
 
-  it("names the replacement of a removed option", () => {
-    expect(() => checkConfig(config({ progress: { text: { template: "{value}%" } as never } }))).toThrow(
-      "progress.text.template is replaced by progress.text.content, such as [value, state]",
-    );
-    expect(() => checkConfig(config({ progress: { text: { position: "center" } as never } }))).toThrow(
-      /progress\.text\.position is removed/,
-    );
-  });
-
   it("accepts entity IDs in numbers and Border Card's text items", () => {
     expect(() =>
       checkConfig(

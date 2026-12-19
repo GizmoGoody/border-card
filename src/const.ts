@@ -25,9 +25,3 @@ export const PROGRESS_ITEMS: [string, string][] = [
   ["state", "State"],
   ["attribute", "Attribute"],
 ];
-
-/** Options of version 1 that no longer exist, with what replaces each. */
-export const REMOVED_OPTIONS: [string, string][] = [
-  ["position", "progress.text.position is removed: the text now follows the tip of the bar"],
-  ["template", "progress.text.template is replaced by progress.text.content, such as [value, state]"],
-];

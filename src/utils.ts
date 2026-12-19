@@ -6,14 +6,7 @@ import {
   type ProgressOptions,
   type ProgressText,
 } from "@gizmogoody/progress-border";
-import {
-  BORDER_COLOR,
-  DEFAULT_BORDER,
-  DEFAULT_RANGE,
-  PROGRESS_ITEMS,
-  REMOVED_OPTIONS,
-  SOURCE_KEYS,
-} from "./const";
+import { BORDER_COLOR, DEFAULT_BORDER, DEFAULT_RANGE, PROGRESS_ITEMS, SOURCE_KEYS } from "./const";
 import type {
   BorderCardConfig,
   BorderOptions,
@@ -60,10 +53,6 @@ export function resolveNumber(
 export function checkConfig(config: BorderCardConfig): void {
   if (!config) throw new Error("Invalid configuration");
   if (!config.card) throw new Error("card is required: the card that the border wraps, such as type: tile");
-  const text = config.progress?.text as Record<string, unknown> | undefined;
-  for (const [key, message] of REMOVED_OPTIONS) {
-    if (text && typeof text === "object" && key in text) throw new Error(message);
-  }
   checkProgress(
     config.progress,
     "progress",
