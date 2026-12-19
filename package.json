@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@gizmogoody/card-badge": "github:GizmoGoody/card-badge#v1.0.0",
+    "@gizmogoody/card-badge": "github:GizmoGoody/card-badge#v1.1.0",
     "@mdi/js": "^7.4.47",
     "lit": "^3.2.1"
   },
