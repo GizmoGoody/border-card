@@ -1,3 +1,5 @@
+import type { Effect, ProgressOptions, ProgressText, Threshold } from "@gizmogoody/progress-border";
+
 export interface HassEntity {
   entity_id: string;
   state: string;
@@ -6,6 +8,10 @@ export interface HassEntity {
 
 export interface HomeAssistant {
   states: Record<string, HassEntity>;
+  /** The state as Home Assistant shows it: translated, with its unit. */
+  formatEntityState(stateObj: HassEntity): string;
+  /** An attribute's value as Home Assistant shows it: translated, with its unit. */
+  formatEntityAttributeValue(stateObj: HassEntity, attribute: string): string;
 }
 
 export interface LovelaceCardConfig {
@@ -22,26 +28,6 @@ export interface LovelaceGridOptions {
   max_rows?: number;
 }
 
-export type Direction = "clockwise" | "counterclockwise";
-export type Track = "none" | "match" | "custom";
-export type Side = "top" | "right" | "bottom" | "left";
-/** Where the progress runs: around the whole border, along one side, or between two angles. */
-export type ProgressPath = "full" | Side | "custom";
-/** How the ends of the progress look: cut straight across the border, rounded, or pointing at the center. */
-export type Ends = "straight" | "round" | "spoke";
-export type Effect =
-  "none" | "glow" | "pulse" | "breathe" | "flicker" | "shimmer" | "comet" | "chase" | "rainbow";
-export type TextPosition =
-  | "top-left"
-  | "top-center"
-  | "top-right"
-  | "center-left"
-  | "center"
-  | "center-right"
-  | "bottom-left"
-  | "bottom-center"
-  | "bottom-right";
-
 /** A fixed number, or the entity ID of an input_number (or any entity with a numeric state). */
 export type NumberValue = number | string;
 
@@ -54,42 +40,28 @@ export interface BorderOptions {
   effect?: Effect;
 }
 
-export interface TextOptions {
-  enabled: boolean;
-  position: TextPosition;
-  template: string;
-  color?: ColorValue;
-}
+/** The bar's options with numbers that may be entity IDs. */
+type Bindable<T> = { [K in keyof T]?: T[K] extends number ? NumberValue : T[K] };
 
-export interface ProgressOptions {
-  enabled: boolean;
-  start: NumberValue;
-  end: NumberValue;
+/**
+ * The progress options as written by the user: the shared progress bar's options
+ * (see @gizmogoody/progress-border), plus where the value comes from.
+ */
+export type ProgressConfig = Bindable<Omit<ProgressOptions, "text" | "thresholds">> & {
+  text?: Partial<ProgressText>;
+  thresholds?: Threshold[];
+  /** The entity whose state, or attribute, sets the progress. */
   entity?: string;
   attribute?: string;
-  min_value: NumberValue;
-  max_value: NumberValue;
-  path: ProgressPath;
-  /** Where a full-border path starts. */
-  start_at: Side;
-  ends: Ends;
-  direction: Direction;
-  track: Track;
-  track_color?: ColorValue;
-  text: TextOptions;
-}
+  /** The values shown as an empty bar and as a full bar. */
+  min_value?: NumberValue;
+  max_value?: NumberValue;
+};
 
 /** The configuration as written by the user (every option is optional except the wrapped card). */
 export interface BorderCardConfig extends LovelaceCardConfig {
   border?: Partial<BorderOptions>;
-  progress?: Partial<Omit<ProgressOptions, "text">> & { text?: Partial<TextOptions> };
-  card: LovelaceCardConfig;
-}
-
-/** The configuration after defaults are applied. */
-export interface ResolvedConfig {
-  border: BorderOptions;
-  progress: ProgressOptions;
+  progress?: ProgressConfig;
   card: LovelaceCardConfig;
 }
 
@@ -108,7 +80,6 @@ export interface CardHelpers {
 
 declare global {
   interface Window {
-    loadCardHelpers?: () => Promise<CardHelpers>;
     customCards?: Array<{
       type: string;
       name: string;

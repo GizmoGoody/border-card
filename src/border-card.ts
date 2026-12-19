@@ -1,43 +1,47 @@
 import { printBadge } from "@gizmogoody/card-badge";
-import { LitElement, html, nothing, svg } from "lit";
-import { property, query, state } from "lit/decorators.js";
+import {
+  barColor,
+  ProgressBorder,
+  progressStyles,
+  toCssColor,
+  type ProgressDraw,
+} from "@gizmogoody/progress-border";
+import { LitElement, html, nothing } from "lit";
+import { property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import "./border-card-editor";
-import { CARD_TYPE, CARD_VERSION, DEFAULT_BORDER, DEFAULT_PROGRESS, DOCS_URL, EDITOR_TYPE } from "./const";
-import { SIDE_ANGLES, dash, outlinePath, sidePath } from "./progress-path";
-import { cardStyles, registerProgressProperties } from "./styles";
+import { CARD_TYPE, CARD_VERSION, DEFAULT_BORDER, DOCS_URL, EDITOR_TYPE } from "./const";
+import { cardStyles, registerSpin } from "./styles";
 import type {
   BorderCardConfig,
   CardHelpers,
   HomeAssistant,
   LovelaceCard,
-  LovelaceCardConfig,
   LovelaceGridOptions,
-  ResolvedConfig,
 } from "./types";
 import {
-  computePercent,
-  dimColor,
-  formatText,
+  barOptions,
+  borderOf,
+  borderThickness,
+  checkConfig,
+  progressItems,
+  progressPercent,
   referencedEntities,
   resolveColor,
-  resolveConfig,
-  resolveNumber,
-  toCssColor,
 } from "./utils";
 
-registerProgressProperties();
+registerSpin();
 
-/** Effects drawn by an extra layer that moves around the border. */
+/** Effects of the plain border drawn by an extra layer that moves around it. */
 const MOVING_LAYERS: Record<string, string> = { shimmer: "shine", comet: "comet", chase: "chase" };
 
 /** HA's card helpers, loaded once. They create the wrapped card the same way HA's conditional card does. */
 let cardHelpers: CardHelpers | undefined;
-const cardHelpersReady = window.loadCardHelpers?.().then((helpers) => (cardHelpers = helpers));
+const cardHelpersReady = window.loadCardHelpers?.().then((helpers) => (cardHelpers = helpers as CardHelpers));
 
 export class BorderCard extends LitElement {
-  static styles = cardStyles;
+  static styles = [cardStyles, progressStyles];
 
   /** Set by HA when the card is shown in the editor preview. */
   @property({ type: Boolean }) preview = false;
@@ -45,25 +49,19 @@ export class BorderCard extends LitElement {
   /** Set by HA to "grid" in sections views; passed on to the wrapped card. */
   @property({ attribute: false }) layout?: string;
 
-  @state() private _config?: ResolvedConfig;
+  @state() private _config?: BorderCardConfig;
 
   private _hass?: HomeAssistant;
 
   /** The wrapped card, created by HA's card helpers (which also handle loading and errors). */
   private _card?: LovelaceCard;
 
-  private _cardConfig?: LovelaceCardConfig;
-
   private _cardKey?: string;
 
   private _entities: string[] = [];
 
-  /** The card's size and corner radius, which the straight and rounded progress strokes are drawn to. */
-  @state() private _box?: { width: number; height: number; radius: number };
-
-  @query(".container") private _container?: HTMLElement;
-
-  private _resizeObserver?: ResizeObserver;
+  /** The progress bar (the shared progress-border package), drawn over the card. */
+  private _progress = new ProgressBorder(this, () => this.renderRoot.querySelector<HTMLElement>(".over"));
 
   static getConfigElement(): HTMLElement {
     return document.createElement(EDITOR_TYPE);
@@ -76,17 +74,14 @@ export class BorderCard extends LitElement {
   }
 
   setConfig(config: BorderCardConfig): void {
-    if (!config) throw new Error("Invalid configuration");
-    if (!config.card) throw new Error("Card configuration is required");
-
-    this._config = resolveConfig(config);
-    this._entities = referencedEntities(this._config);
+    checkConfig(config);
+    this._config = config;
+    this._entities = referencedEntities(config);
 
     // Only hand the wrapped card a new config when it actually changed, so it is not rebuilt needlessly.
     const key = JSON.stringify(config.card);
     if (key !== this._cardKey) {
       this._cardKey = key;
-      this._cardConfig = config.card;
       this._createCard();
     }
   }
@@ -95,6 +90,8 @@ export class BorderCard extends LitElement {
     const previous = this._hass;
     this._hass = hass;
     if (this._card) this._card.hass = hass;
+    // The bar's visibility conditions may follow any entity, so they get every update.
+    this._progress.watch(this._config?.progress?.visibility, hass);
 
     // HA replaces a state object only when it changes, so an identity check is enough.
     if (!previous || this._entities.some((id) => previous.states[id] !== hass.states[id])) {
@@ -113,39 +110,8 @@ export class BorderCard extends LitElement {
   /** The wrapped card's sizing, so the Layout tab and sections treat this card like the card inside it. */
   getGridOptions(): LovelaceGridOptions {
     const own = this._card?.getGridOptions?.() ?? {};
-    const configured = (this._cardConfig?.grid_options as LovelaceGridOptions | undefined) ?? {};
+    const configured = (this._config?.card.grid_options as LovelaceGridOptions | undefined) ?? {};
     return { ...own, ...configured };
-  }
-
-  connectedCallback(): void {
-    super.connectedCallback();
-    if (this.hasUpdated) this._observeSize();
-  }
-
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._resizeObserver?.disconnect();
-  }
-
-  protected firstUpdated(): void {
-    this._observeSize();
-  }
-
-  private _observeSize(): void {
-    this._resizeObserver ??= new ResizeObserver(() => this._measure());
-    if (this._container) this._resizeObserver.observe(this._container);
-  }
-
-  private _measure(): void {
-    const el = this._container;
-    if (!el) return;
-    const width = el.offsetWidth;
-    const height = el.offsetHeight;
-    const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-    const box = this._box;
-    if (!box || box.width !== width || box.height !== height || box.radius !== radius) {
-      this._box = { width, height, radius };
-    }
   }
 
   protected updated(): void {
@@ -156,7 +122,7 @@ export class BorderCard extends LitElement {
   }
 
   private _createCard(): void {
-    const config = this._cardConfig;
+    const config = this._config?.card;
     if (!config) return;
     if (!cardHelpers) {
       // Rare: the helpers are not loaded yet. Ask HA to rebuild this card once they are, so its size is read again.
@@ -179,145 +145,43 @@ export class BorderCard extends LitElement {
     this.requestUpdate();
   }
 
-  /** The border color, from a fixed value or an entity, falling back to the default when it is not a color. */
-  private _borderColor(): string {
-    return resolveColor(this._config!.border.color, this._hass) ?? toCssColor(DEFAULT_BORDER.color)!;
+  /** The bar for the entity's value now. */
+  private _bar(color: string): ProgressDraw {
+    const config = this._config!;
+    const options = barOptions(config, this._hass);
+    const percent = progressPercent(config.progress, this._hass);
+    return {
+      options,
+      percent,
+      color: barColor(options, percent, color),
+      text: progressItems(config.progress, this._hass),
+    };
   }
 
   protected render() {
     if (!this._config) return nothing;
-    const { border, progress } = this._config;
+    const border = borderOf(this._config);
+    const thickness = borderThickness(border, this._hass);
+    const color = resolveColor(border.color, this._hass) ?? toCssColor(DEFAULT_BORDER.color)!;
+    const bar = this._config.progress?.enabled ? this._bar(color) : undefined;
+    this._progress.watch(this._config.progress?.visibility, this._hass);
 
-    const thickness = Math.max(0, resolveNumber(border.thickness, this._hass, 0));
-    const color = this._borderColor();
+    // The plain border shows while the bar does not: progress off, or its visibility conditions not met.
+    const plain = !bar || !this._progress.visible;
     const effect = border.effect ?? "none";
-    const visible = thickness > 0;
-
-    // With progress on, the ring draws the whole border (fill and track), so the base stays empty.
-    const base = progress.enabled ? "transparent" : color;
+    const visible = plain && thickness > 0;
 
     return html`
       <div
-        class=${classMap({
-          container: true,
-          "no-border": !visible,
-          [`effect-${effect}`]: visible,
-        })}
-        style=${styleMap({
-          "--bc-color": color,
-          "--bc-thickness": `${thickness}px`,
-          "--bc-base": base,
-        })}
+        class=${classMap({ container: true, "no-border": thickness === 0, [`effect-${effect}`]: visible })}
+        style=${styleMap({ "--bc-color": color, "--bc-thickness": `${thickness}px` })}
       >
         ${visible ? html`<div class="band frame"></div>` : nothing}
         <div class="inner">${this._card}</div>
-        ${progress.enabled ? this._renderProgress(thickness) : nothing}
+        <div class="over">${this._progress.render(bar)}</div>
         ${visible && effect in MOVING_LAYERS ? html`<div class="band ${MOVING_LAYERS[effect]}"></div>` : nothing}
       </div>
     `;
-  }
-
-  private _trackColor(): string {
-    const { progress } = this._config!;
-    if (progress.track === "match") return dimColor(this._borderColor());
-    if (progress.track === "custom") {
-      return dimColor(resolveColor(progress.track_color, this._hass) ?? this._borderColor());
-    }
-    return "transparent";
-  }
-
-  private _renderProgress(thickness: number) {
-    const { progress } = this._config!;
-    const hass = this._hass;
-    const num = (value: number | string, fallback: number) => resolveNumber(value, hass, fallback);
-
-    const stateObj = progress.entity ? hass?.states[progress.entity] : undefined;
-    const raw = progress.attribute ? stateObj?.attributes[progress.attribute] : stateObj?.state;
-    const min = num(progress.min_value, DEFAULT_PROGRESS.min_value as number);
-    const max = num(progress.max_value, DEFAULT_PROGRESS.max_value as number);
-    const percent = stateObj ? computePercent(raw, min, max) : 0;
-
-    const { text } = progress;
-    return html`
-      ${thickness > 0 ? this._renderRing(thickness, percent, num) : nothing}
-      ${
-        text.enabled
-          ? html`<div
-              class="text ${text.position}"
-              style=${styleMap({ "--bc-text-color": resolveColor(text.color, hass) })}
-            >
-              ${formatText(text.template, percent, stateObj)}
-            </div>`
-          : nothing
-      }
-    `;
-  }
-
-  /**
-   * The fill and the track. Clockwise grows from the start, counterclockwise from the end.
-   * Spoke ends use a gradient around the center; straight and rounded ends use a stroke along the border.
-   */
-  private _renderRing(thickness: number, percent: number, num: (v: number | string, f: number) => number) {
-    const { progress } = this._config!;
-    const ccw = progress.direction === "counterclockwise";
-    const side = progress.path !== "full" && progress.path !== "custom" ? progress.path : undefined;
-    const startAngle =
-      progress.path === "custom"
-        ? num(progress.start, DEFAULT_PROGRESS.start as number)
-        : (SIDE_ANGLES[progress.start_at] ?? 0);
-    const endAngle =
-      progress.path === "custom" ? num(progress.end, DEFAULT_PROGRESS.end as number) : startAngle + 360;
-
-    if (progress.ends === "spoke" && !side) {
-      const total = endAngle - startAngle;
-      return html`<div
-        class=${classMap({ band: true, ring: true, spoke: true, ccw })}
-        style=${styleMap({
-          "--bc-start": `${startAngle}deg`,
-          "--bc-total": `${total}deg`,
-          "--bc-track": this._trackColor(),
-          "--border-card-fill": `${(percent / 100) * total}deg`,
-        })}
-      ></div>`;
-    }
-
-    const box = this._box;
-    if (!box || !box.width || !box.height) return nothing;
-    const rounded = progress.ends === "round";
-    const path = side
-      ? sidePath(side, box.width, box.height, thickness)
-      : outlinePath(box.width, box.height, thickness, box.radius);
-
-    let from = 0;
-    let range = path.length;
-    if (!side) {
-      from = path.lengthAtAngle(startAngle);
-      if (progress.path === "custom") {
-        range = path.lengthAtAngle(endAngle) - from;
-        if (range <= 0) range += path.length;
-      }
-    }
-    const filled = (percent / 100) * range;
-    const fillFrom = ccw ? from + range - filled : from;
-    const stroke = {
-      "stroke-width": `${thickness}px`,
-      "stroke-linecap": rounded ? "round" : "butt",
-    };
-
-    return html`<svg class="ring" viewBox="0 0 ${box.width} ${box.height}" aria-hidden="true">
-      <path
-        d=${path.d}
-        style=${styleMap({ ...stroke, ...dash(from, range, path.length), stroke: this._trackColor() })}
-      ></path>
-      ${
-        filled > 0.5
-          ? svg`<path
-              d=${path.d}
-              style=${styleMap({ ...stroke, ...dash(fillFrom, filled, path.length), stroke: "var(--bc-color)" })}
-            ></path>`
-          : nothing
-      }
-    </svg>`;
   }
 }
 

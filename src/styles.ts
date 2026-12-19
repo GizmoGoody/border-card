@@ -1,16 +1,19 @@
 import { css } from "lit";
 
 /**
- * The progress angles are registered so CSS can animate them (a plain gradient cannot be animated).
- * @property does not work inside a shadow root, so this registers them once on the document.
+ * The plain border's moving effects turn an angle, which CSS can animate only when it is registered.
+ * @property does not work inside a shadow root, so this registers it once on the document.
  */
-export function registerProgressProperties(): void {
-  for (const name of ["--border-card-fill", "--border-card-spin"]) {
-    try {
-      CSS.registerProperty({ name, syntax: "<angle>", inherits: false, initialValue: "0deg" });
-    } catch {
-      // Already registered by another copy of the card.
-    }
+export function registerSpin(): void {
+  try {
+    CSS.registerProperty({
+      name: "--border-card-spin",
+      syntax: "<angle>",
+      inherits: false,
+      initialValue: "0deg",
+    });
+  } catch {
+    // Already registered by another copy of the card.
   }
 }
 
@@ -54,8 +57,7 @@ export const cardStyles = css`
     }
   }
 
-  .effect-breathe .frame,
-  .effect-breathe .ring {
+  .effect-breathe .frame {
     animation: bc-breathe 3s ease-in-out infinite;
   }
 
@@ -69,8 +71,7 @@ export const cardStyles = css`
     animation: bc-flicker-glow 4s linear infinite;
   }
 
-  .effect-flicker .frame,
-  .effect-flicker .ring {
+  .effect-flicker .frame {
     animation: bc-flicker 4s linear infinite;
   }
 
@@ -118,8 +119,7 @@ export const cardStyles = css`
     opacity: 0.3;
   }
 
-  .effect-rainbow .frame,
-  .effect-rainbow .ring {
+  .effect-rainbow .frame {
     animation: bc-hue 6s linear infinite;
   }
 
@@ -152,7 +152,7 @@ export const cardStyles = css`
 
   .frame {
     z-index: 2;
-    background: var(--bc-base);
+    background: var(--bc-color);
   }
 
   .comet {
@@ -217,104 +217,17 @@ export const cardStyles = css`
     height: 100%;
   }
 
-  .ring {
-    z-index: 2;
-  }
-
-  /* Spoke ends: a gradient around the center, so the ends point at the center of the card. */
-  .ring.spoke {
-    /* A stop position of 0 snaps to the previous stop, so each color starts where the last one ends. */
-    background: conic-gradient(
-      from var(--bc-start),
-      var(--bc-color) 0 var(--border-card-fill),
-      var(--bc-track) 0 var(--bc-total),
-      transparent 0
-    );
-    transition: --border-card-fill 0.5s ease;
-  }
-
-  .ring.spoke.ccw {
-    background: conic-gradient(
-      from var(--bc-start),
-      var(--bc-track) 0 calc(var(--bc-total) - var(--border-card-fill)),
-      var(--bc-color) 0 var(--bc-total),
-      transparent 0
-    );
-  }
-
-  /* Straight and rounded ends: a stroke along the middle of the border. */
-  svg.ring {
+  /* The progress bar, drawn over the card (see @gizmogoody/progress-border). */
+  .over {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
+    z-index: 2;
+    border-radius: inherit;
+    overflow: hidden;
     pointer-events: none;
-  }
-
-  svg.ring path {
-    fill: none;
-    transition:
-      stroke-dasharray 0.5s ease,
-      stroke-dashoffset 0.5s ease;
-  }
-
-  .text {
-    position: absolute;
-    z-index: 3;
-    font-size: 14px;
-    font-weight: bold;
-    color: var(--bc-text-color, var(--primary-text-color));
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-    white-space: nowrap;
-    pointer-events: none;
-  }
-  .top-left {
-    top: 12px;
-    left: 12px;
-  }
-  .top-center {
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-  .top-right {
-    top: 12px;
-    right: 12px;
-  }
-  .center-left {
-    top: 50%;
-    left: 12px;
-    transform: translateY(-50%);
-  }
-  .center {
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-  .center-right {
-    top: 50%;
-    right: 12px;
-    transform: translateY(-50%);
-  }
-  .bottom-left {
-    bottom: 12px;
-    left: 12px;
-  }
-  .bottom-center {
-    bottom: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-  .bottom-right {
-    bottom: 12px;
-    right: 12px;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ring,
-    svg.ring path {
-      transition: none;
-    }
     .container,
     .band {
       animation: none !important;

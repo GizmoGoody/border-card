@@ -9,5 +9,6 @@ export default {
     file: "dist/border-card.js",
     format: "es",
   },
-  plugins: [resolve(), json(), typescript(), terser({ format: { comments: false } })],
+  // One copy of Lit: the progress-border package uses the card's own.
+  plugins: [resolve({ dedupe: ["lit"] }), json(), typescript(), terser({ format: { comments: false } })],
 };

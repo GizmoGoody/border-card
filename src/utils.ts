@@ -1,132 +1,201 @@
-import { DEFAULT_BORDER, DEFAULT_PROGRESS, TRACK_STRENGTH } from "./const";
+import {
+  checkProgress,
+  minimalProgress,
+  progressOptions,
+  toCssColor,
+  type ProgressOptions,
+  type ProgressText,
+} from "@gizmogoody/progress-border";
+import {
+  BORDER_COLOR,
+  DEFAULT_BORDER,
+  DEFAULT_RANGE,
+  PROGRESS_ITEMS,
+  REMOVED_OPTIONS,
+  SOURCE_KEYS,
+} from "./const";
 import type {
   BorderCardConfig,
+  BorderOptions,
   ColorValue,
   HassEntity,
   HomeAssistant,
   NumberValue,
-  ResolvedConfig,
+  ProgressConfig,
 } from "./types";
 
-/** Theme color names returned by HA's ui_color selector (mirrors HA's THEME_COLORS). */
-const THEME_COLORS = new Set([
-  "primary",
-  "accent",
-  "disabled",
-  "red",
-  "pink",
-  "purple",
-  "deep-purple",
-  "indigo",
-  "blue",
-  "light-blue",
-  "cyan",
-  "teal",
-  "green",
-  "light-green",
-  "lime",
-  "yellow",
-  "amber",
-  "orange",
-  "deep-orange",
-  "brown",
-  "light-grey",
-  "grey",
-  "dark-grey",
-  "blue-grey",
-  "black",
-  "white",
-]);
-
 const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
-const RGB_TRIPLET = /^[[(]?\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*[\])]?$/;
+
+/** The bar's options that are numbers, and those that are colors; each may be an entity ID. */
+const NUMBER_OPTIONS = ["start", "end", "starts_at", "ends_at", "thickness"] as const;
+const COLOR_OPTIONS = ["color", "track_color"] as const;
 
 export function isEntityId(value: unknown): value is string {
   return typeof value === "string" && ENTITY_ID.test(value);
 }
 
-/**
- * Turns a color into CSS. Theme names map to theme variables (HA's computeCssColor rule),
- * "r, g, b" becomes rgb(), and any other valid CSS color (red, transparent, #hex, rgb(), hsl()) is used as is.
- * Returns undefined for anything that is not a color.
- */
-export function toCssColor(value: string): string | undefined {
-  const color = value.trim();
-  if (!color) return undefined;
-  if (THEME_COLORS.has(color)) return `var(--${color}-color)`;
-  const rgb = RGB_TRIPLET.exec(color);
-  if (rgb) return `rgb(${rgb[1]}, ${rgb[2]}, ${rgb[3]})`;
-  return CSS.supports("color", color) ? color : undefined;
+/** A value as text, read from the entity's state when the value is an entity ID. */
+function valueText(value: unknown, hass: HomeAssistant | undefined): string | undefined {
+  if (isEntityId(value)) return hass?.states[value]?.state;
+  return value === undefined ? undefined : String(value);
 }
 
-/** Reads a color value, following it to an entity's state when it is an entity ID. */
+/** A color value as CSS, read from the entity's state when the value is an entity ID; undefined when it is not a color. */
 export function resolveColor(value: ColorValue | undefined, hass?: HomeAssistant): string | undefined {
-  if (!value) return undefined;
-  const text = isEntityId(value) ? hass?.states[value]?.state : value;
-  return text === undefined ? undefined : toCssColor(text);
+  return toCssColor(valueText(value, hass));
 }
 
-/** Reads a number value, following it to an entity's state when it is an entity ID. */
+/** A number value, read from the entity's state when the value is an entity ID; the fallback when it is not a number. */
 export function resolveNumber(
   value: NumberValue | undefined,
   hass: HomeAssistant | undefined,
   fallback: number,
 ) {
   if (typeof value === "number") return value;
-  const text = isEntityId(value) ? hass?.states[value]?.state : value;
-  const number = parseFloat(text ?? "");
+  const number = parseFloat(valueText(value, hass) ?? "");
   return Number.isFinite(number) ? number : fallback;
 }
 
-export function dimColor(color: string): string {
-  return `color-mix(in srgb, ${color} ${TRACK_STRENGTH}, transparent)`;
+/** Throws an error that names the first wrong option. */
+export function checkConfig(config: BorderCardConfig): void {
+  if (!config) throw new Error("Invalid configuration");
+  if (!config.card) throw new Error("card is required: the card that the border wraps, such as type: tile");
+  const text = config.progress?.text as Record<string, unknown> | undefined;
+  for (const [key, message] of REMOVED_OPTIONS) {
+    if (text && typeof text === "object" && key in text) throw new Error(message);
+  }
+  checkProgress(
+    config.progress,
+    "progress",
+    [BORDER_COLOR],
+    true,
+    PROGRESS_ITEMS.map(([item]) => item),
+  );
 }
 
-export function resolveConfig(config: BorderCardConfig): ResolvedConfig {
-  const { text, ...progress } = config.progress ?? {};
+/** The border with the defaults filled in. */
+export const borderOf = (config: BorderCardConfig): BorderOptions => ({
+  ...DEFAULT_BORDER,
+  ...config.border,
+});
+
+/** The border's width now, in px. */
+export const borderThickness = (border: BorderOptions, hass?: HomeAssistant): number =>
+  Math.max(0, resolveNumber(border.thickness, hass, 0));
+
+/**
+ * Border Card's defaults for the bar: the border's color, effect and thickness, so a border
+ * looks the same when it shows progress.
+ */
+export const barDefaults = (border: BorderOptions, hass?: HomeAssistant) => ({
+  color: BORDER_COLOR,
+  effect: border.effect ?? "none",
+  thickness: borderThickness(border, hass),
+});
+
+/**
+ * The bar's options with every entity ID read: numbers as numbers (left out when the state is not
+ * a number, so the default applies), and colors as the entity's state.
+ */
+export function readEntities(
+  given: ProgressConfig | undefined,
+  hass: HomeAssistant | undefined,
+): ProgressConfig {
+  const out: Record<string, unknown> = { ...given };
+  for (const key of NUMBER_OPTIONS) {
+    if (!isEntityId(out[key])) continue;
+    const number = parseFloat(valueText(out[key], hass) ?? "");
+    if (Number.isFinite(number)) out[key] = number;
+    else delete out[key];
+  }
+  for (const key of COLOR_OPTIONS) {
+    if (isEntityId(out[key])) out[key] = valueText(out[key], hass);
+  }
+  if (given?.text && isEntityId(given.text.color)) {
+    out.text = { ...given.text, color: valueText(given.text.color, hass) };
+  }
+  if (Array.isArray(given?.thresholds)) {
+    out.thresholds = given.thresholds.map((range) =>
+      isEntityId(range?.color) ? { ...range, color: valueText(range.color, hass) ?? "" } : range,
+    );
+  }
+  return out as ProgressConfig;
+}
+
+/** The bar's options now: entity IDs read, and Border Card's and the bar's defaults filled in. */
+export function barOptions(config: BorderCardConfig, hass?: HomeAssistant): ProgressOptions {
+  const given = readEntities(config.progress, hass) as Partial<Omit<ProgressOptions, "text">> & {
+    text?: Partial<ProgressText>;
+  };
+  return progressOptions(given, barDefaults(borderOf(config), hass));
+}
+
+/** The progress (0 to 100) of a value between min and max; undefined when the value is not a number or the range is empty. */
+export function computePercent(raw: unknown, min: number, max: number): number | undefined {
+  const value = typeof raw === "number" ? raw : parseFloat(String(raw));
+  const range = max - min;
+  if (!Number.isFinite(value) || range === 0) return undefined;
+  return Math.max(0, Math.min(100, ((value - min) / range) * 100));
+}
+
+/** The progress of the configured entity (its state, or its attribute) now; undefined while it is not known. */
+export function progressPercent(
+  progress: ProgressConfig | undefined,
+  hass?: HomeAssistant,
+): number | undefined {
+  const stateObj = progress?.entity ? hass?.states[progress.entity] : undefined;
+  if (!stateObj) return undefined;
+  const raw = progress!.attribute ? stateObj.attributes[progress!.attribute] : stateObj.state;
+  const min = resolveNumber(progress!.min_value, hass, DEFAULT_RANGE.min_value);
+  const max = resolveNumber(progress!.max_value, hass, DEFAULT_RANGE.max_value);
+  return computePercent(raw, min, max);
+}
+
+/** Border Card's text items for the bar, formatted as Home Assistant shows them; empty when there is nothing to show. */
+export function progressItems(
+  progress: ProgressConfig | undefined,
+  hass?: HomeAssistant,
+): Record<string, string> {
+  const stateObj: HassEntity | undefined = progress?.entity ? hass?.states[progress.entity] : undefined;
+  if (!hass || !stateObj) return { state: "", attribute: "" };
+  const attribute = progress!.attribute;
   return {
-    border: { ...DEFAULT_BORDER, ...config.border },
-    progress: {
-      ...DEFAULT_PROGRESS,
-      ...progress,
-      text: { ...DEFAULT_PROGRESS.text, ...text },
-    },
-    card: config.card,
+    state: hass.formatEntityState(stateObj),
+    attribute: attribute ? hass.formatEntityAttributeValue(stateObj, attribute) : "",
   };
 }
 
-/** Every entity the card reads, so it re-renders only when one of them changes. */
-export function referencedEntities(config: ResolvedConfig): string[] {
-  const { border, progress } = config;
+/** Every entity the card reads, so it updates only when one of them changes. */
+export function referencedEntities(config: BorderCardConfig): string[] {
+  const border = borderOf(config);
+  const progress = config.progress;
   const values: unknown[] = [border.color, border.thickness];
-  if (progress.enabled) {
+  if (progress?.enabled) {
     values.push(
       progress.entity,
-      progress.start,
-      progress.end,
       progress.min_value,
       progress.max_value,
-      progress.track_color,
-      progress.text.color,
+      progress.text?.color,
+      ...NUMBER_OPTIONS.map((key) => progress[key]),
+      ...COLOR_OPTIONS.map((key) => progress[key]),
+      ...(Array.isArray(progress.thresholds) ? progress.thresholds.map((range) => range?.color) : []),
     );
   }
   return [...new Set(values.filter(isEntityId))];
 }
 
-/** Progress as a percentage (0 to 100) of the value range. */
-export function computePercent(raw: unknown, min: number, max: number): number {
-  const value = parseFloat(String(raw));
-  const range = max - min;
-  if (Number.isNaN(value) || range === 0) return 0;
-  return Math.max(0, Math.min(100, ((value - min) / range) * 100));
-}
-
-/** Fills {value}, {state} and {<attribute>} in the text template. */
-export function formatText(template: string, percent: number, stateObj?: HassEntity): string {
-  let text = template.replaceAll("{value}", String(Math.round(percent)));
-  text = text.replaceAll("{state}", stateObj?.state ?? "");
-  for (const [name, value] of Object.entries(stateObj?.attributes ?? {})) {
-    text = text.replaceAll(`{${name}}`, String(value));
+/** The progress options to save: without Border Card's own defaults, and without what the bar leaves out. */
+export function minimalConfigProgress(
+  progress: ProgressConfig,
+  config: BorderCardConfig,
+  hass?: HomeAssistant,
+): ProgressConfig | undefined {
+  const out: Record<string, unknown> = { ...progress };
+  for (const key of SOURCE_KEYS) {
+    const value = out[key];
+    if (value === undefined || value === "" || value === DEFAULT_RANGE[key as keyof typeof DEFAULT_RANGE]) {
+      delete out[key];
+    }
   }
-  return text;
+  return minimalProgress(out, barDefaults(borderOf(config), hass)) as ProgressConfig | undefined;
 }
