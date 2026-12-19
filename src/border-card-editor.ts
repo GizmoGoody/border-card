@@ -309,7 +309,8 @@ export class BorderCardEditor extends LitElement {
                 <div class="heading">Visibility</div>
                 <p class="help">
                   The progress bar shows when all conditions below are met. With no conditions, the bar always
-                  shows. While the bar is hidden, the plain border shows.
+                  shows. While the bar is hidden, the plain border shows. While the dashboard is edited, and
+                  in the editor's preview, the bar always shows.
                 </p>
                 ${
                   this._conditionsReady
