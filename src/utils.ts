@@ -85,12 +85,13 @@ export const borderThickness = (border: BorderOptions, hass?: HomeAssistant): nu
 
 /**
  * Border Card's defaults for the bar: the border's color, effect and thickness, so a border
- * looks the same when it shows progress.
+ * looks the same when it shows progress, and no text until it is turned on.
  */
 export const barDefaults = (border: BorderOptions, hass?: HomeAssistant) => ({
   color: BORDER_COLOR,
   effect: border.effect ?? "none",
   thickness: borderThickness(border, hass),
+  text: { enabled: false },
 });
 
 /**

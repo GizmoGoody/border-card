@@ -85,7 +85,7 @@ The bar:
 | `progress.track`                         | `none`                                                                       | The unfilled part: `none`, `match` (the bar's color, dimmed), or `custom` (`track_color`, dimmed).                                                                                                                                                                              |
 | `progress.track_color`                   |                                                                              | The track color when `track` is `custom`.                                                                                                                                                                                                                                       |
 | `progress.effect`                        | `border.effect`                                                              | See [Effects](#effects). On the bar, `shimmer`, `comet`, and `chase` run the way the bar grows.                                                                                                                                                                                 |
-| `progress.text.enabled`                  | `true`                                                                       | The text over the card, just inside its edge by the bar: at the bar's start until it fits inside the filled part, then just short of the fill's tip.                                                                                                                            |
+| `progress.text.enabled`                  | `false`                                                                      | The text over the card, just inside its edge by the bar: at the bar's start until it fits inside the filled part, then just short of the fill's tip.                                                                                                                            |
 | `progress.text.style`                    | `outlined`                                                                   | `outlined`, `filled`, or `plain`.                                                                                                                                                                                                                                               |
 | `progress.text.content`                  | `[value]`                                                                    | The items the text shows, in this order: `value` (the progress in %), `state` (the entity's state), and `attribute` (the value of `progress.attribute`). Along the top or bottom edge they sit in one row; along the left or right side they stack, lined up against that side. |
 | `progress.text.color`                    | `bar`                                                                        | `bar` (the bar's color) or any color.                                                                                                                                                                                                                                           |
@@ -138,6 +138,7 @@ progress:
       color: amber
     - color: green
   text:
+    enabled: true
     content: [value, state]
 card:
   type: tile
@@ -167,6 +168,7 @@ card:
 
 - `progress.text.position` is removed. The text now follows the tip of the bar.
 - `progress.text.template` is replaced by `progress.text.content`, a list of `value`, `state`, and `attribute`. The `{state}` and `{attribute_name}` placeholders are gone; `attribute` shows the attribute set in `progress.attribute`.
+- The text is off by default (it was on). Set `progress.text.enabled: true` to show it.
 - The text is `outlined` by default (it was plain text). Set `progress.text.style: plain` for the old look.
 - The text is the bar's color by default (it was the theme's text color). Set `progress.text.color` to a color for the old look, such as `var(--primary-text-color)`.
 - While the value is not known, the bar breathes along its whole range (it showed an empty bar).

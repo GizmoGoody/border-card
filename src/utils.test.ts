@@ -161,6 +161,7 @@ describe("barOptions", () => {
     expect(options.thickness).toBe(6);
     expect(options.effect).toBe("glow");
     expect(options.color).toBe("border");
+    expect(options.text.enabled).toBe(false);
     expect(barOptions(config({ border: { effect: "glow" }, progress: { effect: "comet" } })).effect).toBe(
       "comet",
     );
@@ -210,6 +211,11 @@ describe("minimalConfigProgress", () => {
         config(),
       ),
     ).toEqual({ path: "top", max_value: 130, text: { content: ["value", "state"] } });
+  });
+
+  it("keeps the text only when it is turned on", () => {
+    expect(minimalConfigProgress({ text: { enabled: false } }, config())).toBeUndefined();
+    expect(minimalConfigProgress({ text: { enabled: true } }, config())).toEqual({ text: { enabled: true } });
   });
 
   it("is undefined when nothing is left", () => {
