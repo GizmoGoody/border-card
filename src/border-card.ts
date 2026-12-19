@@ -91,7 +91,8 @@ export class BorderCard extends LitElement {
     this._hass = hass;
     if (this._card) this._card.hass = hass;
     // The bar's visibility conditions may follow any entity, so they get every update.
-    this._progress.watch(this._config?.progress?.visibility, hass);
+    // While the card is edited, the bar ignores them and shows, as Home Assistant shows a hidden card.
+    this._progress.watch(this._config?.progress?.visibility, hass, this.preview);
 
     // HA replaces a state object only when it changes, so an identity check is enough.
     if (!previous || this._entities.some((id) => previous.states[id] !== hass.states[id])) {
@@ -164,7 +165,7 @@ export class BorderCard extends LitElement {
     const thickness = borderThickness(border, this._hass);
     const color = resolveColor(border.color, this._hass) ?? toCssColor(DEFAULT_BORDER.color)!;
     const bar = this._config.progress?.enabled ? this._bar(color) : undefined;
-    this._progress.watch(this._config.progress?.visibility, this._hass);
+    this._progress.watch(this._config.progress?.visibility, this._hass, this.preview);
 
     // The plain border shows while the bar does not: progress off, or its visibility conditions not met.
     const plain = !bar || !this._progress.visible;
