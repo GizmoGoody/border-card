@@ -46,12 +46,13 @@ card:
 
 ### Card and border
 
-| Option             | Default   | Description                                                                                       |
-| ------------------ | --------- | ------------------------------------------------------------------------------------------------- |
-| `card`             | required  | The card to wrap. Any card configuration works.                                                   |
-| `border.color`     | `#03a9f4` | A theme color name (for example `primary` or `red`) or any CSS color. The bar's color by default. |
-| `border.thickness` | `4`       | Border width in pixels. `0` hides the border. The bar's thickness by default.                     |
-| `border.effect`    | `none`    | A moving or glowing border. See [Effects](#effects). The bar's effect by default.                 |
+| Option                                       | Default   | Description                                                                                       |
+| -------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------- |
+| `card`                                       | required  | The card to wrap. Any card configuration works.                                                   |
+| `border.color`                               | `#03a9f4` | A theme color name (for example `primary` or `red`) or any CSS color. The bar's color by default. |
+| `border.thickness`                           | `4`       | Border width in pixels. `0` hides the border. The bar's thickness by default.                     |
+| `border.effect`                              | none      | One effect, or a list of them. See [Effects](#effects). The progress bar has the same effects.    |
+| `border.rhythm_speed`, `border.travel_speed` | `100`     | How fast the rhythm and the travel effects run, in % of their normal speed (above 0).             |
 
 The plain border shows while the progress bar does not: with `progress.enabled: false`, or while the bar's visibility conditions are not met.
 
@@ -84,7 +85,6 @@ The bar:
 | `progress.thresholds`                    | `[{below: 20, color: error}, {below: 60, color: warning}, {color: success}]` | With `color: thresholds`: the color of the range the progress is in, lowest first.                                                                                                                                                                                              |
 | `progress.track`                         | `none`                                                                       | The unfilled part: `none`, `match` (the bar's color, dimmed), or `custom` (`track_color`, dimmed).                                                                                                                                                                              |
 | `progress.track_color`                   |                                                                              | The track color when `track` is `custom`.                                                                                                                                                                                                                                       |
-| `progress.effect`                        | `border.effect`                                                              | See [Effects](#effects). On the bar, `shimmer`, `comet`, and `chase` run the way the bar grows.                                                                                                                                                                                 |
 | `progress.text.enabled`                  | `false`                                                                      | The text over the card, just inside its edge by the bar: at the bar's start until it fits inside the filled part, then just short of the fill's tip.                                                                                                                            |
 | `progress.text.style`                    | `outlined`                                                                   | `outlined`, `filled`, or `plain`.                                                                                                                                                                                                                                               |
 | `progress.text.content`                  | `[value]`                                                                    | The items the text shows, in this order: `value` (the progress in %), `state` (the entity's state), and `attribute` (the value of `progress.attribute`). Along the top or bottom edge they sit in one row; along the left or right side they stack, lined up against that side. |
@@ -93,20 +93,30 @@ The bar:
 
 ### Effects
 
-- `glow`: a steady glow in the border color.
-- `pulse`: the glow grows and fades.
-- `breathe`: the border slowly fades in and out.
-- `flicker`: a neon-sign flicker with glow.
-- `shimmer`: a white light runs around the border.
-- `comet`: a bright head with a fading tail runs around the border.
-- `chase`: dashes march around the border, like a marquee.
-- `rainbow`: the border cycles through colors. It has no effect on grey, white, or black borders.
+Combine up to one effect of each kind. They apply to the border, and to the progress bar while it shows.
+
+| Kind   | Effects                                                                                                                                                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Glow   | `halo`: soft light spreads from the border, inside and out.                                                                                                                                                                                       |
+| Color  | `rainbow`: the color cycles through the rainbow. It has no effect on grey, white, or black borders.                                                                                                                                               |
+| Rhythm | `breathe` (slowly fades out and back in) or `flicker` (stutters now and then, like a neon sign). The glow follows; on the bar, only the filled part does.                                                                                         |
+| Travel | `shimmer` (soft sheens drift both ways), `comet` (a white head with a fading tail), `marquee` (lights blink in turn, like a theater sign) or `pinwheel` (spokes from the card's center sweep around). On the bar, they run along the filled part. |
+
+```yaml
+border:
+  effect:
+    - halo
+    - flicker
+  rhythm_speed: 150
+```
 
 Animations stop when the device is set to reduce motion.
 
 ### Values from entities
 
-Any number option also takes an entity ID, such as an `input_number`: `border.thickness`, `progress.min_value`, `progress.max_value`, `progress.start`, `progress.end`, `progress.starts_at`, `progress.ends_at`, and `progress.thickness`. The card then uses that entity's state.
+In the visual editor, each of these options has a **Value** or **Entity** toggle, and the entity list shows only the entities whose state fits.
+
+Any number option also takes an entity ID, such as an `input_number`: `border.thickness`, `border.rhythm_speed`, `border.travel_speed`, `progress.min_value`, `progress.max_value`, `progress.start`, `progress.end`, `progress.starts_at`, `progress.ends_at`, and `progress.thickness`. The card then uses that entity's state.
 
 Any color option also takes an entity ID, such as an `input_text`: `border.color`, `progress.color`, `progress.track_color`, `progress.text.color`, and the colors in `progress.thresholds`. The entity's state can be a theme color name (`red`, `primary`), any CSS color (`transparent`, `#ff9800`, `rgb(255, 152, 0)`, `hsl(36, 100%, 50%)`), or three numbers (`255, 152, 0`). When the state is not a color, the card uses the default color.
 
@@ -163,6 +173,15 @@ card:
   type: tile
   entity: sensor.washer_status
 ```
+
+## Breaking changes in 3.0.0
+
+- `glow` is renamed `halo`, and `chase` is renamed `pinwheel`.
+- `pulse` is removed: use `halo` with `breathe`.
+- `progress.effect` is removed: the progress bar uses `border.effect`.
+- Home Assistant 2026.1 or later is required, for the Value or Entity fields.
+
+The card shows an error that names the replacement.
 
 ## Development
 

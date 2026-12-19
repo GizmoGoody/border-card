@@ -11,17 +11,5 @@ export const DEFAULT_BORDER: BorderOptions = {
   thickness: 4,
 };
 
-/** The values shown as an empty bar and as a full bar, unless the config sets them. */
-export const DEFAULT_RANGE = { min_value: 0, max_value: 100 };
-
-/** Border Card's own progress options: where the value comes from. */
-export const SOURCE_KEYS = ["entity", "attribute", "min_value", "max_value"];
-
 /** The bar's color value that means the border's color, Border Card's default for the bar. */
 export const BORDER_COLOR = "border";
-
-/** Border Card's own text items for the bar, after the progress: name and label. */
-export const PROGRESS_ITEMS: [string, string][] = [
-  ["state", "State"],
-  ["attribute", "Attribute"],
-];

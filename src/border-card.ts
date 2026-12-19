@@ -3,16 +3,18 @@ import {
   barColor,
   ProgressBorder,
   progressStyles,
+  resolveColor,
+  sourcePercent,
+  sourceText,
   toCssColor,
   type ProgressDraw,
 } from "@gizmogoody/progress-border";
 import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
-import { styleMap } from "lit/directives/style-map.js";
 import "./border-card-editor";
 import { CARD_TYPE, CARD_VERSION, DEFAULT_BORDER, DOCS_URL, EDITOR_TYPE } from "./const";
-import { cardStyles, registerSpin } from "./styles";
+import { cardStyles } from "./styles";
 import type {
   BorderCardConfig,
   CardHelpers,
@@ -20,21 +22,7 @@ import type {
   LovelaceCard,
   LovelaceGridOptions,
 } from "./types";
-import {
-  barOptions,
-  borderOf,
-  borderThickness,
-  checkConfig,
-  progressItems,
-  progressPercent,
-  referencedEntities,
-  resolveColor,
-} from "./utils";
-
-registerSpin();
-
-/** Effects of the plain border drawn by an extra layer that moves around it. */
-const MOVING_LAYERS: Record<string, string> = { shimmer: "shine", comet: "comet", chase: "chase" };
+import { barOptions, borderDraw, borderOf, borderThickness, checkConfig, referencedEntities } from "./utils";
 
 /** HA's card helpers, loaded once. They create the wrapped card the same way HA's conditional card does. */
 let cardHelpers: CardHelpers | undefined;
@@ -62,6 +50,9 @@ export class BorderCard extends LitElement {
 
   /** The progress bar (the shared progress-border package), drawn over the card. */
   private _progress = new ProgressBorder(this, () => this.renderRoot.querySelector<HTMLElement>(".over"));
+
+  /** The plain border: drawn by the same package, as a full bar, so it has the same effects. */
+  private _border = new ProgressBorder(this, () => this.renderRoot.querySelector<HTMLElement>(".over"));
 
   static getConfigElement(): HTMLElement {
     return document.createElement(EDITOR_TYPE);
@@ -150,12 +141,12 @@ export class BorderCard extends LitElement {
   private _bar(color: string): ProgressDraw {
     const config = this._config!;
     const options = barOptions(config, this._hass);
-    const percent = progressPercent(config.progress, this._hass);
+    const percent = sourcePercent(config.progress, this._hass);
     return {
       options,
       percent,
       color: barColor(options, percent, color),
-      text: progressItems(config.progress, this._hass),
+      text: sourceText(config.progress, this._hass),
     };
   }
 
@@ -168,19 +159,14 @@ export class BorderCard extends LitElement {
     this._progress.watch(this._config.progress?.visibility, this._hass, this.preview);
 
     // The plain border shows while the bar does not: progress off, or its visibility conditions not met.
-    const plain = !bar || !this._progress.visible;
-    const effect = border.effect ?? "none";
-    const visible = plain && thickness > 0;
+    const plain = (!bar || !this._progress.visible) && thickness > 0;
 
     return html`
-      <div
-        class=${classMap({ container: true, "no-border": thickness === 0, [`effect-${effect}`]: visible })}
-        style=${styleMap({ "--bc-color": color, "--bc-thickness": `${thickness}px` })}
-      >
-        ${visible ? html`<div class="band frame"></div>` : nothing}
+      <div class=${classMap({ container: true, "no-border": thickness === 0 })}>
         <div class="inner">${this._card}</div>
-        <div class="over">${this._progress.render(bar)}</div>
-        ${visible && effect in MOVING_LAYERS ? html`<div class="band ${MOVING_LAYERS[effect]}"></div>` : nothing}
+        <div class="over">
+          ${plain ? this._border.render(borderDraw(border, color, this._hass)) : nothing}${this._progress.render(bar)}
+        </div>
       </div>
     `;
   }

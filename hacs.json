@@ -1,4 +1,5 @@
 {
   "name": "Border Card",
-  "filename": "border-card.js"
+  "filename": "border-card.js",
+  "homeassistant": "2026.1.0"
 }
