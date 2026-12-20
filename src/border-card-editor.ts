@@ -12,7 +12,6 @@ import {
   fromChoose,
   loadConditionsEditor,
   progressFormData,
-  progressFromForm,
   progressSchema,
   sourceSchema,
   toChoose,
@@ -27,7 +26,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { BORDER_COLOR, DEFAULT_BORDER, EDITOR_TYPE } from "./const";
 import type { BorderCardConfig, HomeAssistant, LovelaceCardConfig, ProgressConfig } from "./types";
-import { barDefaults, barProgress, borderOf, minimalConfigProgress } from "./utils";
+import { barDefaults, barProgress, borderOf, minimalConfigProgress, progressFromEditor } from "./utils";
 
 type FormData = Record<string, unknown>;
 
@@ -98,7 +97,7 @@ function memo(schema: SchemaItem[]): SchemaItem[] {
 }
 
 const progressOf = (config: BorderCardConfig): ProgressConfig =>
-  (config.progress && typeof config.progress === "object" ? barProgress(config.progress) : undefined) ?? {};
+  config.progress && typeof config.progress === "object" ? config.progress : {};
 
 /** The border form's data: the defaults shown (but the color: HA's color picker lists theme colors only). */
 function borderFormData(config: BorderCardConfig, choices: Choices): FormData {
@@ -223,7 +222,8 @@ export class BorderCardEditor extends LitElement {
     const c = this._config;
     const border = borderFormData(c, this._borderChoices);
     const given = progressOf(c);
-    const barGiven = given as ProgressGiven;
+    // The bar's fields show the bar's own options; the effects and speeds are the border's
+    const barGiven = barProgress(given) as ProgressGiven;
     const card = editorCard(c, this.hass);
     const progressData = toChoose(
       {
@@ -352,8 +352,7 @@ export class BorderCardEditor extends LitElement {
     );
     const source = Object.fromEntries(SOURCE_KEYS.map((key) => [key, data[key]]));
     for (const key of SOURCE_KEYS) delete data[key];
-    const given = progressOf(this._config!);
-    this._setProgress({ ...(progressFromForm(data, given as ProgressGiven) as ProgressConfig), ...source });
+    this._setProgress(progressFromEditor(data, source, progressOf(this._config!)));
   }
 
   private _visibilityChanged(ev: CustomEvent<{ value: unknown[] }>): void {

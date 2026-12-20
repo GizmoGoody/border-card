@@ -1,6 +1,17 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { BorderCardConfig, HassEntity, HomeAssistant } from "./types";
-import { barOptions, borderDraw, checkConfig, minimalConfigProgress, referencedEntities } from "./utils";
+import { progressFormData } from "@gizmogoody/progress-border";
+import {
+  barDefaults,
+  barOptions,
+  barProgress,
+  borderDraw,
+  borderOf,
+  checkConfig,
+  minimalConfigProgress,
+  progressFromEditor,
+  referencedEntities,
+} from "./utils";
 
 // Node has no CSS.supports; this stand-in accepts the color forms the tests use.
 beforeAll(() => {
@@ -151,5 +162,30 @@ describe("minimalConfigProgress", () => {
 
   it("is undefined when nothing is left", () => {
     expect(minimalConfigProgress({ enabled: false, color: "border" }, config())).toBeUndefined();
+  });
+});
+
+describe("the editor's progress", () => {
+  it("keeps the effects and speeds as it keeps any unknown key", () => {
+    const given = {
+      enabled: true,
+      entity: "sensor.p",
+      effect: "sparkle",
+      shrvvsshsgssbssn: 1,
+    } as unknown as Parameters<typeof minimalConfigProgress>[0];
+    const c = config({ border: { effect: "halo" }, progress: given });
+    // A change in the bar's fields: the form's data, with the track changed
+    const form = progressFormData(barProgress(given) as never, {
+      defaults: barDefaults(borderOf(c)),
+      effects: false,
+    });
+    const changed = progressFromEditor({ ...form, track: "match" }, { entity: "sensor.p" }, given);
+    expect(minimalConfigProgress(changed, c)).toEqual({
+      enabled: true,
+      entity: "sensor.p",
+      track: "match",
+      effect: "sparkle",
+      shrvvsshsgssbssn: 1,
+    });
   });
 });
