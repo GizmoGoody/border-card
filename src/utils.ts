@@ -20,6 +20,16 @@ import {
 import { BORDER_COLOR, DEFAULT_BORDER } from "./const";
 import type { BorderCardConfig, BorderOptions, HomeAssistant, ProgressConfig } from "./types";
 
+/** The progress options without the effects and their speeds, which the bar takes from the border: like any unknown key, they are never checked or read. */
+export function barProgress(progress: ProgressConfig | undefined): ProgressConfig | undefined {
+  if (!progress || typeof progress !== "object") return progress;
+  const out = { ...progress } as Record<string, unknown>;
+  delete out.effect;
+  delete out.rhythm_speed;
+  delete out.travel_speed;
+  return out as ProgressConfig;
+}
+
 /** Throws an error that names the first wrong option. */
 export function checkConfig(config: BorderCardConfig): void {
   if (!config) throw new Error("Invalid configuration");
@@ -32,7 +42,7 @@ export function checkConfig(config: BorderCardConfig): void {
     true,
   );
   checkProgress(
-    config.progress,
+    barProgress(config.progress),
     "progress",
     [BORDER_COLOR],
     true,
@@ -85,14 +95,14 @@ export function borderDraw(border: BorderOptions, color: string, hass?: HomeAssi
 /** The bar's options now: entity IDs read, Border Card's and the bar's defaults filled in, and the border's effects. */
 export function barOptions(config: BorderCardConfig, hass?: HomeAssistant): ProgressOptions {
   const border = borderOf(config);
-  const given = readEntities(config.progress as ProgressGiven | undefined, hass);
+  const given = readEntities(barProgress(config.progress) as ProgressGiven | undefined, hass);
   return { ...progressOptions(given, barDefaults(border, hass)), ...borderEffects(border, hass) };
 }
 
 /** Every entity the card reads, so it updates only when one of them changes. */
 export function referencedEntities(config: BorderCardConfig): string[] {
   const border = borderOf(config);
-  const progress = config.progress;
+  const progress = barProgress(config.progress);
   const values: unknown[] = [border.color, border.thickness, border.rhythm_speed, border.travel_speed];
   if (progress?.enabled) {
     values.push(...barEntities(progress as ProgressGiven), ...sourceEntities(progress));
