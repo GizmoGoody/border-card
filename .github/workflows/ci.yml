@@ -27,11 +27,3 @@ jobs:
         with:
           name: border-card
           path: dist/border-card.js
-
-  hacs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
-        with:
-          category: plugin
-          ignore: brands

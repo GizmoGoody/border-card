@@ -1,0 +1,24 @@
+# The Marketplace's own checks of the repository (hacs/action). They read the
+# card from the latest release's file, or else from the branch, which has no
+# built card. So they run once the Release workflow has attached the file to
+# a release, or by hand, not on every push.
+name: Marketplace validation
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        with:
+          category: plugin
+          ignore: brands
