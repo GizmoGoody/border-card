@@ -9,6 +9,7 @@ import {
   isEntityId,
   minimalProgress,
   minimalSource,
+  progressFromForm,
   progressOptions,
   readEntities,
   resolveNumber,
@@ -24,11 +25,34 @@ import type { BorderCardConfig, BorderOptions, HomeAssistant, ProgressConfig } f
 export function barProgress(progress: ProgressConfig | undefined): ProgressConfig | undefined {
   if (!progress || typeof progress !== "object") return progress;
   const out = { ...progress } as Record<string, unknown>;
-  delete out.effect;
-  delete out.rhythm_speed;
-  delete out.travel_speed;
+  for (const key of BAR_EFFECT_KEYS) delete out[key];
   return out as ProgressConfig;
 }
+
+/** The progress options' effects and speeds as given, for the editor to save back as it saves any unknown key. */
+export function barEffectKeys(progress: ProgressConfig | undefined): Record<string, unknown> {
+  const given = (progress ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(BAR_EFFECT_KEYS.filter((key) => key in given).map((key) => [key, given[key]]));
+}
+
+/**
+ * The progress options from the editor's form: the bar's fields (with any unknown key, which the
+ * form keeps), the source's fields, and the effects and speeds as given.
+ */
+export function progressFromEditor(
+  bar: Record<string, unknown>,
+  source: Record<string, unknown>,
+  given: ProgressConfig,
+): ProgressConfig {
+  return {
+    ...(progressFromForm(bar, barProgress(given) as ProgressGiven) as ProgressConfig),
+    ...source,
+    ...barEffectKeys(given),
+  };
+}
+
+/** The progress options the bar takes from the border instead. */
+const BAR_EFFECT_KEYS = ["effect", "rhythm_speed", "travel_speed"] as const;
 
 /** Throws an error that names the first wrong option. */
 export function checkConfig(config: BorderCardConfig): void {
@@ -116,13 +140,14 @@ export function minimalConfigProgress(
   config: BorderCardConfig,
   hass?: HomeAssistant,
 ): ProgressConfig | undefined {
-  const source = minimalSource(progress);
+  // The effects and speeds are kept as given, as any unknown key is
+  const source = minimalSource(barProgress(progress)!);
   const bar = { ...source } as Record<string, unknown>;
   for (const key of SOURCE_KEYS) delete bar[key];
   const kept = minimalProgress(bar as ProgressGiven, barDefaults(borderOf(config), hass)) ?? {};
   const own = Object.fromEntries(
     SOURCE_KEYS.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]),
   );
-  const out = { ...kept, ...own } as ProgressConfig;
+  const out = { ...kept, ...own, ...barEffectKeys(progress) } as ProgressConfig;
   return Object.keys(out).length ? out : undefined;
 }
