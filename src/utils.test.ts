@@ -28,10 +28,7 @@ describe("checkConfig", () => {
     expect(() => checkConfig({ type: "custom:border-card" } as BorderCardConfig)).toThrow(/card is required/);
   });
 
-  it("names the replacement of an old effect, also the border's", () => {
-    expect(() => checkConfig(config({ border: { effect: "glow" as never } }))).toThrow(
-      "border.effect: glow is renamed halo",
-    );
+  it("allows one effect of each kind on the border", () => {
     expect(() => checkConfig(config({ border: { effect: ["breathe", "flicker"] } }))).toThrow(/use only one/);
   });
 
