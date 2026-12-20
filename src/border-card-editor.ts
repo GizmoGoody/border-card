@@ -27,7 +27,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { BORDER_COLOR, DEFAULT_BORDER, EDITOR_TYPE } from "./const";
 import type { BorderCardConfig, HomeAssistant, LovelaceCardConfig, ProgressConfig } from "./types";
-import { barDefaults, borderOf, minimalConfigProgress } from "./utils";
+import { barDefaults, barProgress, borderOf, minimalConfigProgress } from "./utils";
 
 type FormData = Record<string, unknown>;
 
@@ -98,7 +98,7 @@ function memo(schema: SchemaItem[]): SchemaItem[] {
 }
 
 const progressOf = (config: BorderCardConfig): ProgressConfig =>
-  config.progress && typeof config.progress === "object" ? config.progress : {};
+  (config.progress && typeof config.progress === "object" ? barProgress(config.progress) : undefined) ?? {};
 
 /** The border form's data: the defaults shown (but the color: HA's color picker lists theme colors only). */
 function borderFormData(config: BorderCardConfig, choices: Choices): FormData {

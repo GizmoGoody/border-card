@@ -32,6 +32,17 @@ describe("checkConfig", () => {
     expect(() => checkConfig(config({ border: { effect: ["breathe", "flicker"] } }))).toThrow(/use only one/);
   });
 
+  it("treats the progress bar's own effects and speeds as unknown keys", () => {
+    const progress = { enabled: true, entity: "sensor.p", track: "match" as const };
+    const withExtra = config({
+      border: { effect: "halo" },
+      progress: { ...progress, effect: "sparkle", travel_speed: -5 } as never,
+    });
+    const without = config({ border: { effect: "halo" }, progress });
+    expect(() => checkConfig(withExtra)).not.toThrow();
+    expect(barOptions(withExtra)).toEqual(barOptions(without));
+  });
+
   it("accepts entity IDs in numbers and Border Card's text items", () => {
     expect(() =>
       checkConfig(
