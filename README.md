@@ -10,11 +10,11 @@ The progress bar is the shared [progress-border](https://github.com/GizmoGoody/p
 
 ## Installation
 
-### HACS
+### Marketplace
 
-1. In HACS, open the menu (⋮) and select **Custom repositories**.
-2. Add `https://github.com/GizmoGoody/border-card` with the type **Dashboard**.
-3. Search for **Border Card**, then download it.
+1. Go to **Settings → Marketplace**, open the menu (⋮) and select **Add from link**.
+2. Enter `GizmoGoody/border-card` with the type **Dashboard**.
+3. Open **Border Card**, then download it.
 4. Reload the browser.
 
 ### Manual
@@ -181,8 +181,6 @@ card:
 - `progress.effect` is removed: the progress bar uses `border.effect`.
 - Home Assistant 2026.1 or later is required, for the Value or Entity fields.
 
-The card shows an error that names the replacement.
-
 ## Development
 
 ```sh
@@ -194,7 +192,7 @@ npm run typecheck
 npm test           # runs the unit tests
 ```
 
-`dist/` is not committed. CI builds the card on every push and pull request and keeps it as a workflow artifact. Publishing a GitHub release attaches `border-card.js` to it, and HACS installs that file.
+`dist/` is not committed. CI builds the card on every push and pull request and keeps it as a workflow artifact. Publishing a GitHub release attaches `border-card.js` to it, and the Marketplace installs that file.
 
 ## License
 
