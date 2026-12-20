@@ -1,6 +1,6 @@
 {
   "name": "border-card",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Wraps any card in a configurable border.",
   "private": true,
   "type": "module",
