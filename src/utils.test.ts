@@ -32,12 +32,6 @@ describe("checkConfig", () => {
     expect(() => checkConfig(config({ border: { effect: ["breathe", "flicker"] } }))).toThrow(/use only one/);
   });
 
-  it("names the border's options when the progress sets them", () => {
-    expect(() => checkConfig(config({ progress: { effect: "comet" } as never }))).toThrow(
-      "progress.effect is the border's: use border.effect, which the bar uses too",
-    );
-  });
-
   it("accepts entity IDs in numbers and Border Card's text items", () => {
     expect(() =>
       checkConfig(

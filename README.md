@@ -10,6 +10,8 @@ The progress bar is the shared [progress-border](https://github.com/GizmoGoody/p
 
 ## Installation
 
+Border Card requires Home Assistant 2026.1 or later.
+
 ### Marketplace
 
 1. Go to **Settings → Marketplace**, open the menu (⋮) and select **Add from link**.
@@ -173,13 +175,6 @@ card:
   type: tile
   entity: sensor.washer_status
 ```
-
-## Breaking changes in 3.0.0
-
-- `glow` is renamed `halo`, and `chase` is renamed `pinwheel`.
-- `pulse` is removed: use `halo` with `breathe`.
-- `progress.effect` is removed: the progress bar uses `border.effect`.
-- Home Assistant 2026.1 or later is required, for the Value or Entity fields.
 
 ## Development
 

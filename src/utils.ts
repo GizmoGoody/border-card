@@ -20,9 +20,6 @@ import {
 import { BORDER_COLOR, DEFAULT_BORDER } from "./const";
 import type { BorderCardConfig, BorderOptions, HomeAssistant, ProgressConfig } from "./types";
 
-/** The border's own options, which the progress bar uses too. */
-const BORDER_ONLY = ["effect", "rhythm_speed", "travel_speed"] as const;
-
 /** Throws an error that names the first wrong option. */
 export function checkConfig(config: BorderCardConfig): void {
   if (!config) throw new Error("Invalid configuration");
@@ -34,15 +31,8 @@ export function checkConfig(config: BorderCardConfig): void {
     [],
     true,
   );
-  const progress = config.progress as Record<string, unknown> | undefined;
-  if (progress && typeof progress === "object") {
-    for (const key of BORDER_ONLY) {
-      if (key in progress)
-        throw new Error(`progress.${key} is the border's: use border.${key}, which the bar uses too`);
-    }
-  }
   checkProgress(
-    progress,
+    config.progress,
     "progress",
     [BORDER_COLOR],
     true,
